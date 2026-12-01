@@ -1,4 +1,3 @@
-
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -58,10 +57,12 @@ def login_view(request):
 
     token, created = Token.objects.get_or_create(user=user)
 
-    return Response({
-        "token": token.key,
-        "user": UserSerializer(user).data,
-    })
+    return Response(
+        {
+            "token": token.key,
+            "user": UserSerializer(user).data,
+        }
+    )
 
 
 # LOGOUT
@@ -93,7 +94,7 @@ def current_user_view(request):
 def admin_user_list_create_view(request):
 
     if request.method == "GET":
-        users = User.objects.all().order_by("id")
+        users = User.objects.filter(is_superuser=False).order_by("id")
         serializer = UserSerializer(users, many=True)
 
         return Response(serializer.data)
@@ -133,6 +134,14 @@ def admin_user_detail_view(request, pk):
         )
 
         if serializer.is_valid():
+            if (
+                user.id == request.user.id
+                and serializer.validated_data.get("is_active") is False
+            ):
+                return Response(
+                    {"detail": "You cannot deactivate your own account."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             updated_user = serializer.save()
 
             if not updated_user.is_active:
